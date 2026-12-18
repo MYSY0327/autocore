@@ -63,7 +63,7 @@ endef
 define Package/autocore-arm/install
 	$(call Package/autocore/install/Default,$(1))
 
-ifneq ($(filter ipq% %mt7622, $(TARGETID)),)
+ifneq ($(filter ipq% %mt7622 airoha%, $(TARGETID)),)
 	$(INSTALL_DIR) $(1)/sbin
 	$(INSTALL_BIN) ./files/arm/tempinfo $(1)/sbin/
 endif
