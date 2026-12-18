@@ -10,6 +10,14 @@ start() {
 
 	sysctl -w net.core.rps_sock_flow_entries="$(( rfc * threads ))"
 
+	# packet_steering 未配置 steering_flows 时会把 rps_flow_cnt 写成 0，等于
+	# RPS 流表失效。先写好配置并让它立即按新值重跑一次，这样 enp*/ens* 等
+	# 非 eth 命名的网卡也能拿到正确的流表大小
+	uci set network.@globals[0].packet_steering="1"
+	uci set network.@globals[0].steering_flows="$rfc"
+	uci commit network
+	[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload
+
 	# 多队列网卡（如 I225 的 4 个 RX 队列）由 packet_steering 按队列绑定不同
 	# CPU，这里只给单队列设备写全 CPU 掩码兜底，避免把分核结果抹平成全核
 	for queue in /sys/class/net/eth*/queues/rx-*; do
@@ -22,12 +30,6 @@ start() {
 		fi
 		echo "$rfc" > "$queue/rps_flow_cnt"
 	done
-
-	# packet_steering 未配置 steering_flows 时会把 rps_flow_cnt 写成 0，
-	# 等于 RPS 流表失效，这里让它按同样的值写入
-	uci set network.@globals[0].packet_steering="1"
-	uci set network.@globals[0].steering_flows="$rfc"
-	uci commit network
 
 	# 强制开启网卡硬件卸载功能
 	for i in /sys/class/net/eth*; do
