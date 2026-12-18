@@ -127,6 +127,9 @@ return baseclass.extend({
 			}).format(date);
 		}
 
+		var target = L.isObject(boardinfo.release) ? boardinfo.release.target : '',
+		    isAiroha = target.indexOf('airoha') === 0;
+
 		var fields = [
 			_('Hostname'),         boardinfo.hostname,
 			_('Model'),            boardinfo.model + cpubench.cpubench,
@@ -140,9 +143,12 @@ return baseclass.extend({
 				systeminfo.load[0] / 65535.0,
 				systeminfo.load[1] / 65535.0,
 				systeminfo.load[2] / 65535.0
-			) : null,
-			_('CPU usage'),    cpuusage.cpuusage
+			) : null
 		];
+
+		// airoha 平台只额外展示 CPU 频率与温度
+		if (!isAiroha)
+			fields.push(_('CPU usage'), cpuusage.cpuusage);
 
 		if (tempinfo.tempinfo) {
 			fields.splice(6, 0, _('Temperature'));

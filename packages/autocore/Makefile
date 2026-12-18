@@ -42,7 +42,6 @@ endef
 define Package/autocore/install/Default
 	$(INSTALL_DIR) $(1)/etc
 	$(INSTALL_DATA) ./files/generic/10_system.js $(1)/etc/rpcd_10_system.js
-	$(INSTALL_DATA) ./files/generic/29_ports.js $(1)/etc/rpcd_29_ports.js
 	$(INSTALL_DATA) ./files/generic/luci $(1)/etc/rpcd_luci
 	$(INSTALL_DATA) ./files/generic/sys.uc $(1)/etc/ucode_sys
 
@@ -52,16 +51,26 @@ define Package/autocore/install/Default
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DATA) ./files/generic/luci-mod-status-autocore.json $(1)/usr/share/rpcd/acl.d/
 
-	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/status/include
-	$(INSTALL_DATA) ./files/generic/35_network_speed.js $(1)/www/luci-static/resources/view/status/include/35_network_speed.js
-
 	# 中文语言包 (po2lmo 编译, 参考 default-settings)
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/i18n
 	po2lmo ./i18n/autocore.zh_Hans.po $(1)/usr/lib/lua/luci/i18n/autocore.zh-cn.lmo
 endef
 
+# 网口信息与网速组件, 仅用于非 airoha 平台
+define Package/autocore/install/Extra
+	$(INSTALL_DATA) ./files/generic/29_ports.js $(1)/etc/rpcd_29_ports.js
+
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/status/include
+	$(INSTALL_DATA) ./files/generic/35_network_speed.js $(1)/www/luci-static/resources/view/status/include/35_network_speed.js
+endef
+
 define Package/autocore-arm/install
 	$(call Package/autocore/install/Default,$(1))
+
+	# airoha 只需 CPU 频率与温度, 不安装网口/网速组件
+ifeq ($(filter airoha%, $(TARGETID)),)
+	$(call Package/autocore/install/Extra,$(1))
+endif
 
 ifneq ($(filter ipq% %mt7622 airoha%, $(TARGETID)),)
 	$(INSTALL_DIR) $(1)/sbin
@@ -71,6 +80,7 @@ endef
 
 define Package/autocore-x86/install
 	$(call Package/autocore/install/Default,$(1))
+	$(call Package/autocore/install/Extra,$(1))
 
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/x86/autocore $(1)/etc/init.d/
