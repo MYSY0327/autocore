@@ -10,15 +10,23 @@ start() {
 
 	sysctl -w net.core.rps_sock_flow_entries="$(( rfc * threads ))"
 
-	for fileRps in /sys/class/net/eth*/queues/rx-*/rps_cpus; do
-		[ -f "$fileRps" ] && echo "$rps_mask" > "$fileRps"
+	# 多队列网卡（如 I225 的 4 个 RX 队列）由 packet_steering 按队列绑定不同
+	# CPU，这里只给单队列设备写全 CPU 掩码兜底，避免把分核结果抹平成全核
+	for queue in /sys/class/net/eth*/queues/rx-*; do
+		[ -f "$queue/rps_cpus" ] || continue
+		ndev="${queue#/sys/class/net/}"
+		ndev="${ndev%%/*}"
+		nqueues="$(ls -d "/sys/class/net/$ndev/queues/rx-"* 2>/dev/null | wc -l)"
+		if [ "$nqueues" -le 1 ]; then
+			echo "$rps_mask" > "$queue/rps_cpus"
+		fi
+		echo "$rfc" > "$queue/rps_flow_cnt"
 	done
 
-	for fileRfc in /sys/class/net/eth*/queues/rx-*/rps_flow_cnt; do
-		[ -f "$fileRfc" ] && echo "$rfc" > "$fileRfc"
-	done
-
+	# packet_steering 未配置 steering_flows 时会把 rps_flow_cnt 写成 0，
+	# 等于 RPS 流表失效，这里让它按同样的值写入
 	uci set network.@globals[0].packet_steering="1"
+	uci set network.@globals[0].steering_flows="$rfc"
 	uci commit network
 
 	# 强制开启网卡硬件卸载功能
