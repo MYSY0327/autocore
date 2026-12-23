@@ -4,17 +4,12 @@
 START=99
 
 start() {
-	rfc=4096
 	threads="$(grep -c "processor" "/proc/cpuinfo")"
 	rps_mask="$(printf '%x' $(( (1 << threads) - 1 )))"
 
-	sysctl -w net.core.rps_sock_flow_entries="$(( rfc * threads ))"
-
-	# packet_steering 未配置 steering_flows 时会把 rps_flow_cnt 写成 0，等于
-	# RPS 流表失效。先写好配置并让它立即按新值重跑一次，这样 enp*/ens* 等
-	# 非 eth 命名的网卡也能拿到正确的流表大小
+	# 启用 packet_steering，让 netifd 负责多队列网卡的按队列分核与中断绑核；
+	# RPS 流表大小交给内核默认值，这里不再设置 rps_flow_cnt
 	uci set network.@globals[0].packet_steering="1"
-	uci set network.@globals[0].steering_flows="$rfc"
 	uci commit network
 	[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload
 
@@ -28,7 +23,6 @@ start() {
 		if [ "$nqueues" -le 1 ]; then
 			echo "$rps_mask" > "$queue/rps_cpus"
 		fi
-		echo "$rfc" > "$queue/rps_flow_cnt"
 	done
 
 	# 强制开启网卡硬件卸载功能
@@ -39,10 +33,12 @@ start() {
 		ethtool -K "$i" tx-checksum-ip-generic on || {
 			ethtool -K "$i" tx-checksum-ipv4 on tx-checksum-ipv6 on
 		}
-		# I225/I226 (igc 驱动): 调大 rx/tx 环形缓冲区到最大值, 降低高负载丢包
+		# I225/I226 (igc 驱动): 调大 rx/tx 环形缓冲区到最大值, 降低高负载丢包;
+		# 同时关闭 EEE 节能, 避免省电模式带来的间歇性丢包与延迟抖动
 		if ethtool -i "$i" | grep -q "driver: igc"; then
 			ethtool -G "$i" rx "$(ethtool -g "$i" | awk '/^RX:/ {print $2; exit}')"
 			ethtool -G "$i" tx "$(ethtool -g "$i" | awk '/^TX:/ {print $2; exit}')"
+			ethtool --set-eee "$i" eee off
 		fi
 	done
 } >"/dev/null" 2>&1
