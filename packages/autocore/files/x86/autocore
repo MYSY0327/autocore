@@ -25,14 +25,12 @@ start() {
 		fi
 	done
 
-	# I225/I226 (igc 驱动): 调大 rx/tx 环形缓冲区到最大值, 降低高负载丢包;
-	# 同时关闭 EEE 节能, 避免省电模式带来的间歇性丢包与延迟抖动
+	# I225/I226 (igc 驱动): 关闭 EEE 节能, 避免省电模式带来的间歇性丢包与延迟抖动;
+	# rx/tx 环形缓冲区大小交给驱动默认值, 这里不再调整
 	for i in /sys/class/net/eth*; do
 		[ -d "$i" ] || continue
 		i="${i##*/}"
 		if ethtool -i "$i" | grep -q "driver: igc"; then
-			ethtool -G "$i" rx "$(ethtool -g "$i" | awk '/^RX:/ {print $2; exit}')"
-			ethtool -G "$i" tx "$(ethtool -g "$i" | awk '/^TX:/ {print $2; exit}')"
 			ethtool --set-eee "$i" eee off
 		fi
 	done
