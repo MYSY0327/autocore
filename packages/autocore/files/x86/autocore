@@ -4,14 +4,8 @@
 START=99
 
 start() {
-	# 启用 packet_steering，让 netifd 按队列分核并给 NAPI 线程绑核；
-	# 网卡的 RPS 掩码与队列细节交给驱动和 netifd 处理，这里不再额外设置
-	uci set network.@globals[0].packet_steering="1"
-	uci commit network
-	[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload
-
 	# I225/I226 (igc 驱动): 关闭 EEE 节能, 避免省电模式带来的间歇性丢包与延迟抖动;
-	# rx/tx 环形缓冲区大小交给驱动默认值, 这里不再调整
+	# RPS/队列分核、环形缓冲区等均交给驱动与内核默认行为, 这里不再额外设置
 	for i in /sys/class/net/eth*; do
 		[ -d "$i" ] || continue
 		i="${i##*/}"
