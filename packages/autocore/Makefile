@@ -32,7 +32,7 @@ endef
 define Package/autocore-x86
   TITLE:=x86/x64 auto core loadbalance script.
   MAINTAINER:=Lean / CN_SZTL
-  DEPENDS:=@TARGET_x86 +lm-sensors +ethtool +luci-base +@LUCI_LANG_zh_Hans
+  DEPENDS:=@TARGET_x86 +lm-sensors +luci-base +@LUCI_LANG_zh_Hans
   VARIANT:=x86
 endef
 
@@ -81,9 +81,6 @@ endef
 define Package/autocore-x86/install
 	$(call Package/autocore/install/Default,$(1))
 	$(call Package/autocore/install/Extra,$(1))
-
-	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./files/x86/autocore $(1)/etc/init.d/
 endef
 
 $(eval $(call BuildPackage,autocore-arm))
