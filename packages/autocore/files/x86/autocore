@@ -4,26 +4,11 @@
 START=99
 
 start() {
-	threads="$(grep -c "processor" "/proc/cpuinfo")"
-	rps_mask="$(printf '%x' $(( (1 << threads) - 1 )))"
-
-	# 启用 packet_steering，让 netifd 负责多队列网卡的按队列分核与中断绑核；
-	# RPS 流表大小交给内核默认值，这里不再设置 rps_flow_cnt
+	# 启用 packet_steering，让 netifd 按队列分核并给 NAPI 线程绑核；
+	# 网卡的 RPS 掩码与队列细节交给驱动和 netifd 处理，这里不再额外设置
 	uci set network.@globals[0].packet_steering="1"
 	uci commit network
 	[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload
-
-	# 多队列网卡（如 I225 的 4 个 RX 队列）由 packet_steering 按队列绑定不同
-	# CPU，这里只给单队列设备写全 CPU 掩码兜底，避免把分核结果抹平成全核
-	for queue in /sys/class/net/eth*/queues/rx-*; do
-		[ -f "$queue/rps_cpus" ] || continue
-		ndev="${queue#/sys/class/net/}"
-		ndev="${ndev%%/*}"
-		nqueues="$(ls -d "/sys/class/net/$ndev/queues/rx-"* 2>/dev/null | wc -l)"
-		if [ "$nqueues" -le 1 ]; then
-			echo "$rps_mask" > "$queue/rps_cpus"
-		fi
-	done
 
 	# I225/I226 (igc 驱动): 关闭 EEE 节能, 避免省电模式带来的间歇性丢包与延迟抖动;
 	# rx/tx 环形缓冲区大小交给驱动默认值, 这里不再调整
