@@ -29,7 +29,7 @@ start() {
 	for i in /sys/class/net/eth*; do
 		[ -d "$i" ] || continue
 		i="${i##*/}"
-		ethtool -K "$i" rx-checksum on tx-scatter-gather on gso on tso on
+		ethtool -K "$i" tx-scatter-gather on
 		ethtool -K "$i" tx-checksum-ip-generic on || {
 			ethtool -K "$i" tx-checksum-ipv4 on tx-checksum-ipv6 on
 		}
